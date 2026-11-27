@@ -213,7 +213,7 @@ pkgs.testers.runNixOSTest {
   ];
 
   testScript = {nodes}: ''
-from playos_test_helpers import eprint, TestPrecondition, TestCheck, wait_for_logs, wait_until_passes
+from playos_test_helpers import create_overlay, eprint, TestPrecondition, TestCheck, wait_for_logs, wait_until_passes
 ${builtins.readFile ./end-to-end/tests/base/proxy-and-update-helpers.py}
 import atexit
 import subprocess
@@ -237,15 +237,19 @@ http_local_url = "http://127.0.0.1"
 
 ### Test helpers
 
-# Note #1: extracting the compressed disk in the test rather than in a
-# derivation to avoid bloating nix store with a 10GB+ file
-# Note #2: no need to create a COW overlay, since we can write to the temp disk
-# image directly
-def extract_base_system_disk(compressed_disk, target_path):
-    eprint("Extracting compressed disk image, this will take a while...")
-    subprocess.run(["rm", "-f", target_path])
-    subprocess.run(['${pkgs.zstd}/bin/unzstd', compressed_disk, '-o', target_path],
-        check=True)
+def prepare_base_system_disk(disk_image, target_path):
+    if disk_image.endswith(".img.zst"):
+        # Older images are "externally" compressed and are extracted into a temp copy
+        # which acts as an "overlay".
+        # Note: extracting within the test rather than in a derivation to avoid
+        # bloating nix store with an uncompressed 8GB+ file.
+        eprint("Extracting compressed disk image, this will take a while...")
+        subprocess.run(["rm", "-f", target_path])
+        subprocess.run(['${pkgs.zstd}/bin/unzstd', disk_image, '-o', target_path],
+            check=True)
+    else:
+        # Newer images are interally compressed and only need a CoW overlay
+        create_overlay(disk_image, target_path, backing_format="qcow2")
     os.chmod(target_path, 0o666)
     atexit.register(os.remove, target_path)
 
@@ -405,7 +409,7 @@ def reboot_via_tty():
 
 ### === Start VMs
 
-extract_base_system_disk("${baseSystemDiskImage}", "${overlayPath}")
+prepare_base_system_disk("${baseSystemDiskImage}", "${overlayPath}")
 playos.start(allow_reboot=True)
 sidekick.start()
 

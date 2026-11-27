@@ -23,11 +23,11 @@ __all__ = [
 
 
 # HACK: create writable cow disk overlay (same as in ./run-in-vm --disk)
-def create_overlay(disk, overlay_path):
+def create_overlay(disk, overlay_path, backing_format="raw"):
     subprocess.run(["rm", "-f", overlay_path])
     subprocess.run([
         'qemu-img', 'create',
-            '-b', disk, '-F', 'raw',
+            '-b', disk, '-F', backing_format,
             '-f', 'qcow2', overlay_path
         ],
         check=True)
