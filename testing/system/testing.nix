@@ -47,6 +47,18 @@
     # or dynamically (e.g. `device_add usb-kbd` via qemu monitor).
     environment.variables."PLAYOS_KEYBOARD_BLACKLIST" = "AT Translated Set 2 keyboard";
 
+    # Poor man's SIGWINCH - sync terminal dimensions on virtio consoles (e.g.
+    # hvc1) on login and each prompt, helps when attaching via `run-in-vm`
+    programs.bash.interactiveShellInit = ''
+      if [[ "$(tty 2>/dev/null)" == /dev/hvc* ]]; then
+        _hvc_resize() {
+          ${pkgs.busybox}/bin/busybox resize >/dev/null 2>&1
+        }
+        _hvc_resize
+        PROMPT_COMMAND="_hvc_resize''${PROMPT_COMMAND:+; $PROMPT_COMMAND}"
+      fi
+    '';
+
   };
 
 }
