@@ -1,12 +1,15 @@
 #!@python3@/bin/python
 
-import tempfile
-from contextlib import contextmanager
-import subprocess
-import os
-import stat
-import shutil
 import argparse
+import os
+import shutil
+import signal
+import stat
+import subprocess
+import sys
+import tempfile
+import time
+from contextlib import contextmanager
 
 VERSION = "@version@"
 TESTING_SYSTEM_TOP_LEVEL = "@testingToplevel@"
@@ -17,6 +20,7 @@ OVMF = "@ovmf@"
 BINDFS_BIN = "@bindfs@/bin/bindfs"
 QEMU_SYSTEM_X86_64 = "@qemu@/bin/qemu-system-x86_64"
 QEMU_IMG = "@qemu@/bin/qemu-img"
+SOCAT_BIN = "@socat@/bin/socat"
 
 QEMU_OPENGL_OPTS = [
     '-device', 'virtio-vga-gl',
@@ -59,6 +63,33 @@ def system_partition(system):
             subprocess.run(["fusermount", "-u", sp + "/nix/store"])
 
 
+class _QemuExited(Exception):
+    pass
+
+
+def _wait_for_socket(path, timeout=10.0):
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if os.path.exists(path):
+            return
+        time.sleep(0.05)
+    raise TimeoutError("Timed out waiting for VM console socket: {}".format(path))
+
+
+def _connect_console(backdoor_path):
+    print("Connected to VM console (press Ctrl+] to detach and stop the VM).")
+    with subprocess.Popen([
+        SOCAT_BIN,
+        "STDIO,raw,echo=0,escape=0x1d",
+        "UNIX:{}".format(backdoor_path),
+    ]) as socat_proc:
+        try:
+            socat_proc.wait()
+        finally:
+            socat_proc.terminate()
+    print("\nDetached from VM console.")
+
+
 def run_vm(system, qemu_opts, kernel_arguments, enable_opengl=False):
     with system_partition(system) as sp, tempfile.TemporaryDirectory(
             prefix="playos-backdoor-") as backdoor_dir:
@@ -71,24 +102,63 @@ def run_vm(system, qemu_opts, kernel_arguments, enable_opengl=False):
         virtfs_opts = 'local,path={},security_model=none,multidevs=remap,mount_tag=system,readonly=on'.format(
             sp)
         video_opts = QEMU_OPENGL_OPTS if enable_opengl else QEMU_NO_OPENGL_OPTS
+        backdoor_socket = '{}/backdoor'.format(backdoor_dir)
+        control_socket = '{}/not-working-shell'.format(backdoor_dir)
         print("\nsystem partition at:\n\t{}".format(sp))
         print("Kernel arguments:\n\t{}".format(kernel_arguments))
-        print("Backdoor activated. Access console with following command:\n\tsocat STDIO,raw,echo=0,escape=0x03 UNIX:{}/backdoor".format(backdoor_dir))
-        _qemu([
+        opts = [
             '-kernel', kernel,
             '-initrd', initrd,
             '--virtfs', virtfs_opts,
             '-append', kernel_arguments,
-            # Unused shell. This is used by the "backdoor" in <nixos/modules/test-instrumentation.nix>.
-            # TODO: Set up a Unix Socket from Python and connect to shell
-            '-chardev', 'socket,id=shell,path={}/not-working-shell,server=on,wait=off'.format(backdoor_dir),
+            # Non-interactive shell used by the "backdoor" in <nixos/modules/test-instrumentation.nix>.
+            '-chardev', 'socket,id=shell,path={},server=on,wait=off'.format(control_socket),
             '-device', 'virtio-serial',
             '-device', 'virtconsole,chardev=shell',
             # This is hvc1 and will show a login prompt
-            '-chardev', 'socket,id=backdoor,path={}/backdoor,server=on,wait=off'.format(backdoor_dir),
+            '-chardev', 'socket,id=backdoor,path={},server=on,wait=off'.format(backdoor_socket),
             '-device', 'virtio-serial',
             '-device', 'virtconsole,chardev=backdoor'
-        ] + video_opts + qemu_opts)
+        ] + video_opts + qemu_opts
+        print("Starting QEMU:")
+        print('\t' + ' '.join([QEMU_SYSTEM_X86_64] + opts))
+        with subprocess.Popen(
+            [QEMU_SYSTEM_X86_64] + opts,
+            stdin=subprocess.DEVNULL,
+        ) as proc:
+            def on_sigchld(*args, **kwargs):
+                if proc.poll() is not None:
+                    signal.signal(signal.SIGCHLD, old_sigchld)
+                    raise _QemuExited()
+
+            old_sigchld = signal.signal(signal.SIGCHLD, on_sigchld)
+            try:
+                on_sigchld()
+                answer = None
+                if sys.stdin.isatty():
+                    try:
+                        answer = input("Attach to console? [y/n] ").strip().lower()
+                    except EOFError:
+                        pass
+
+                if answer in ("y", "yes"):
+                    _wait_for_socket(backdoor_socket)
+                    _connect_console(backdoor_socket)
+                else:
+                    print("You can still access the console with:\n\tsocat STDIO,raw,echo=0,escape=0x1d UNIX:{}".format(backdoor_socket))
+                    print("")
+                    print("Press Ctrl+C to stop the VM and exit")
+                    proc.wait()
+            except _QemuExited:
+                if proc.returncode != 0:
+                    raise subprocess.CalledProcessError(
+                        proc.returncode, proc.args
+                    ) from None
+            except KeyboardInterrupt:
+                pass
+            finally:
+                signal.signal(signal.SIGCHLD, old_sigchld)
+                proc.terminate()
 
 
 @contextmanager
