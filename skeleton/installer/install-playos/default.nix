@@ -7,7 +7,9 @@
 }:
 with pkgs;
 let
-  systemClosureInfo = closureInfo { rootPaths = [ systemImage ]; };
+  createSystemImageTar = callPackage ../../../system-image/create-system-image-tar.nix {
+    inherit systemImage;
+  };
 
   python = python3.withPackages(ps: with ps; [pyparted]);
 in
@@ -16,7 +18,8 @@ stdenv.mkDerivation {
 
   src = replaceVars ./install-playos.py {
     grubCfg = "${grubCfg}";
-    inherit systemImage rescueSystem systemClosureInfo;
+    createSystemImageTar = lib.getExe createSystemImageTar;
+    inherit rescueSystem;
     inherit (systemMetadata) version kioskUrl updateUrl;
     inherit python;
   };
