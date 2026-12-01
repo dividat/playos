@@ -1,10 +1,8 @@
-{ stdenv, perl, pixz
-, importFromNixos
+{ stdenv, pixz
 , rauc
 , version
 
 , systemImage
-, closureInfo
 , pkgs
 # See comment below for compat details. These are treated as version prefixes,
 # so will also match -VALIDATION, -TEST, and etc.
@@ -13,10 +11,12 @@
 
 let
 
+  createSystemImageTar = pkgs.callPackage ../system-image/create-system-image-tar.nix {
+    inherit systemImage;
+  };
+
   testingKey = ../pki/dummy/key.pem;
   testingCert = ../pki/dummy/cert.pem;
-
-  systemClosureInfo = closureInfo { rootPaths = [ systemImage ]; };
 
   # This script works around an incompatibility between the GRUB version used up
   # to and including PlayOS 2023.2.0 and the mkfs default configuration used by
@@ -125,24 +125,8 @@ stdenv.mkDerivation {
 
   buildCommand = ''
     # First create tarball with system content
-    mkdir -p system
-    cd system
-
-    # Copy store content
-    mkdir -p nix/store
-    for i in $(< ${systemClosureInfo}/store-paths); do
-        cp -a "$i" ".$i"
-    done
-
-    # copy initrd, kernel and init
-    cp -a "${systemImage}/initrd" initrd
-    cp -a "${systemImage}/kernel" kernel
-    cp -a "${systemImage}/init" init
-
-    mkdir -p ../rauc-bundle
-    time tar --sort=name --mtime='@1' --owner=0 --group=0 --numeric-owner -c * | pixz > ../rauc-bundle/system.tar.xz
-
-    cd ..
+    mkdir -p rauc-bundle
+    time ${pkgs.lib.getExe createSystemImageTar} | pixz > ./rauc-bundle/system.tar.xz
 
     cp ${compatScript} rauc-bundle/compat-fix.sh
 

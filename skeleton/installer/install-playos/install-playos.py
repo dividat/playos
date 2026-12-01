@@ -20,9 +20,8 @@ DEFAULT_PARTITION_SIZE_MiB_DATA = 5 * 1024 # 5 GiB's
 
 GRUB_CFG = "@grubCfg@"
 GRUB_ENV = '/mnt/boot/grub/grubenv'
-SYSTEM_IMAGE = "@systemImage@"
+CREATE_SYSTEM_IMAGE_TAR = "@createSystemImageTar@"
 RESCUE_SYSTEM = "@rescueSystem@"
-SYSTEM_CLOSURE_INFO = "@systemClosureInfo@"
 VERSION = "@version@"
 
 
@@ -260,7 +259,7 @@ def add_rauc_status_entries(esp, slot_name):
 
 
 def install_system(partitionPath, label):
-    """ Create filesystem on system partition and copy nix store plus toplevel files
+    """ Create filesystem on system partition and copy the system image into it
     """
 
     # Create filesystem
@@ -270,40 +269,24 @@ def install_system(partitionPath, label):
     os.makedirs('/mnt/system', exist_ok=True)
     subprocess.run(['mount', partitionPath, '/mnt/system'], check=True)
 
-    # Copy Nix store content
-    os.makedirs('/mnt/system/nix/store', exist_ok=True)
-    with open(SYSTEM_CLOSURE_INFO + '/store-paths', 'r') as store_paths_file:
-        store_paths = store_paths_file.read().splitlines()
-        # Using tar is faster than cp
-        read = subprocess.Popen(
-            ['tar', 'cf', '-'] + store_paths, stdout=subprocess.PIPE)
-        status = subprocess.Popen(
-            ['pv'], stdin=read.stdout, stdout=subprocess.PIPE)
-        write = subprocess.run(
-            ['tar', 'xf', '-', '-C', '/mnt/system'],
-            check=True,
-            stdin=status.stdout)
-
-        # ensure SIGPIPE is received if next-in-pipe process exits prematurely
-        read.stdout.close()
-        status.stdout.close()
-
-        for p in [read, status]:
-            exit_code = p.wait()
-            if exit_code != 0:
-                raise RuntimeError(f"Failed while installing the filesystem in {p}")
-
-
-    # Copy kernel, initrd and init
+    # Stream system image tar and extract into /mnt/system
+    read = subprocess.Popen(
+        [CREATE_SYSTEM_IMAGE_TAR], stdout=subprocess.PIPE)
+    status = subprocess.Popen(
+        ['pv'], stdin=read.stdout, stdout=subprocess.PIPE)
     subprocess.run(
-        ['cp', '-av', SYSTEM_IMAGE + '/kernel', '/mnt/system/kernel'],
-        check=True)
-    subprocess.run(
-        ['cp', '-av', SYSTEM_IMAGE + '/initrd', '/mnt/system/initrd'],
-        check=True)
-    subprocess.run(
-        ['cp', '-av', SYSTEM_IMAGE + '/init', '/mnt/system/init'],
-        check=True)
+        ['tar', 'xf', '-', '-C', '/mnt/system'],
+        check=True,
+        stdin=status.stdout)
+
+    # ensure SIGPIPE is received if next-in-pipe process exits prematurely
+    read.stdout.close()
+    status.stdout.close()
+
+    for p in [read, status]:
+        exit_code = p.wait()
+        if exit_code != 0:
+            raise RuntimeError(f"Failed while installing the filesystem in {p}")
 
     # Unmount system partition
     subprocess.run(['umount', '/mnt/system'])
