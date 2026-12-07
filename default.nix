@@ -178,7 +178,7 @@ with pkgs; stdenv.mkDerivation {
     ln_checked ${components.disk} $out/${components.safeProductName}-disk-${components.version}.img
   ''
   + lib.optionalString buildReleaseDisk ''
-    ln_checked ${releaseDisk} $out/${components.safeProductName}-release-disk-${components.version}.img.zst
+    ln_checked ${releaseDisk} $out/${components.safeProductName}-release-disk-${components.version}.img
   ''
   # Installer ISO image
   + lib.optionalString buildInstaller ''

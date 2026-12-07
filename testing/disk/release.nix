@@ -1,10 +1,8 @@
 # Similarly to testing/disk/default.nix, this builds a disk image containing
 # a full PlayOS installation, with these differences:
 # - It uses default system and boot partition sizes. Total disk size is ~20 GiB
-# - It produces a (sparsified) qcow2 image rather than a raw one. This reduces
-#   the image size to ~8GiB
-# - It compresses the final image using zstd to reduce disk usage.
-#   Final compressed file size is around ~4GiB.
+# - It produces a (sparsified, zstd-compressed) qcow2 image rather than a raw
+#   one, reducing the final image size to ~5GiB.
 { pkgs
 , lib
 , install-playos
@@ -32,10 +30,9 @@ vmTools.runInLinuxVM (
 
       postVM = ''
         mkdir -p $out
-        ${pkgs.qemu}/bin/qemu-img convert -f raw -O qcow2 $diskImage $out/playos-disk.img
+        ${pkgs.qemu}/bin/qemu-img convert -f raw -O qcow2 -c -o compression_type=zstd $diskImage $out/playos-disk.img
         rm $diskImage
-        ${pkgs.zstd}/bin/zstd --rm -f $out/playos-disk.img -o $out/playos-disk.img.zst
-        diskImage=$out/playos-disk.img.zst
+        diskImage=$out/playos-disk.img
       '';
       memSize = 1024;
 
@@ -53,4 +50,4 @@ vmTools.runInLinuxVM (
         --partition-size-data ${toString partSizes."data"} \
         --no-confirm
     ''
-) + "/playos-disk.img.zst"
+) + "/playos-disk.img"
