@@ -2,7 +2,7 @@
 , rauc
 , version
 
-, systemImage
+, createSystemImageTar
 , pkgs
 # See comment below for compat details. These are treated as version prefixes,
 # so will also match -VALIDATION, -TEST, and etc.
@@ -10,10 +10,6 @@
 }:
 
 let
-
-  createSystemImageTar = pkgs.callPackage ../system-image/create-system-image-tar.nix {
-    inherit systemImage;
-  };
 
   testingKey = ../pki/dummy/key.pem;
   testingCert = ../pki/dummy/cert.pem;

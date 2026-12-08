@@ -77,6 +77,9 @@ let
         extraModules = extraModules;
     };
 
+    # Wrapper to create the system image archive
+    createSystemImageTar = callPackage ./system-image/create-system-image-tar.nix {};
+
     # USB live system
     live = callPackage ./live { application = application; };
 

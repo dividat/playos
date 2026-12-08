@@ -18,7 +18,7 @@
 # set up the system do it in an identical way (e.g. mkfs tools write the same
 # metadata to the partition table) across PlayOS versions.
 { squashfsCompressionOpts
-, systemImage
+, createSystemImageTar
 , safeProductName, fullProductName, kioskUrl, updateUrl, version
 }:
 let
@@ -38,7 +38,7 @@ let
   };
 
   installer = pkgs.callPackage ./installer {
-    inherit grubCfg rescueSystem systemImage systemMetadata squashfsCompressionOpts;
+    inherit grubCfg rescueSystem createSystemImageTar systemMetadata squashfsCompressionOpts;
   };
 
 

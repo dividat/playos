@@ -1,16 +1,12 @@
 { pkgs
 
-, systemImage
+, createSystemImageTar
 , rescueSystem
 , grubCfg
 , systemMetadata
 }:
 with pkgs;
 let
-  createSystemImageTar = callPackage ../../../system-image/create-system-image-tar.nix {
-    inherit systemImage;
-  };
-
   python = python3.withPackages(ps: with ps; [pyparted]);
 in
 stdenv.mkDerivation {
