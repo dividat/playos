@@ -1,9 +1,9 @@
-{ pkgs, grubCfg, rescueSystem, systemMetadata, systemImage, squashfsCompressionOpts }:
+{ pkgs, grubCfg, rescueSystem, systemMetadata, createSystemImageTar, squashfsCompressionOpts }:
 let
   # Installation script
   install-playos = pkgs.callPackage ./install-playos {
     inherit grubCfg rescueSystem;
-    inherit systemImage systemMetadata;
+    inherit createSystemImageTar systemMetadata;
   };
 
   configuration = (import ./configuration.nix) {

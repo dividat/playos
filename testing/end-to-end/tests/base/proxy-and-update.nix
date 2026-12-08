@@ -52,7 +52,9 @@ let
 
    nextVersionBundle = pkgs.callPackage (playosRoot + "/rauc-bundle/default.nix") {
     version  = nextVersion;
-    systemImage = minimalTestSystem;
+    createSystemImageTar = pkgs.callPackage (playosRoot + "/system-image/create-system-image-tar.nix") {
+      systemImage = minimalTestSystem;
+    };
 
     versionsRequiringCompatScript = [
         "1.0.0" # a second version just to check array / looping works
