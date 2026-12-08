@@ -16,7 +16,7 @@ usage() {
     echo "Additional overridable env variables:"
     echo "   RELEASE_BRANCH, resolved from RELEASE_VERSION by default"
     echo "   GIT_UPSTREAM, resolved via matching 'dividat' in 'git remote' by default"
-    echo "   PREVIOUS_VERSION, resolved from application.nix"
+    echo "   PREVIOUS_VERSION, resolved from application.nix in RELEASE_BRANCH"
 }
 
 if [[ -z "$CHANNEL" || -z "$RELEASE_VERSION" ]]; then
@@ -55,8 +55,6 @@ if [[ -z "${RELEASE_BRANCH:-}" && "$RELEASE_VERSION" =~ ^v?([0-9]+)\.([0-9]+) ]]
   RELEASE_BRANCH="release/${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.x"
 fi
 
-PREVIOUS_VERSION=${PREVIOUS_VERSION:-$(get_playos_nix_version)}
-
 GIT_UPSTREAM=${GIT_UPSTREAM:-$(git remote -v | awk '/dividat\/playos/ {print $1; exit}')}
 GIT_UPSTREAM_URL=$(git remote get-url "$GIT_UPSTREAM")
 
@@ -66,7 +64,6 @@ echo "========================================"
 echo " Preparing Release"
 echo "========================================"
 echo " Upstream Remote:  $GIT_UPSTREAM ($GIT_UPSTREAM_URL)"
-echo " Previous Version: $PREVIOUS_VERSION"
 echo " Target Version:   $RELEASE_VERSION"
 echo " Release Branch:   $RELEASE_BRANCH"
 echo " Channel:          $CHANNEL"
@@ -133,7 +130,10 @@ cd "$BUILD_DIR"
 
 # ----------- Update versions -----------
 
-print_status "Updating versions in application.nix and Changelog..."
+PREVIOUS_VERSION=${PREVIOUS_VERSION:-$(get_playos_nix_version)}
+
+echo -e "Previous PlayOS version on $RELEASE_BRANCH is '$PREVIOUS_VERSION'"
+print_status "Updating version to '$RELEASE_VERSION' in application.nix and Changelog..."
 
 sed -i "s/version = \"$PREVIOUS_VERSION\"/version = \"$RELEASE_VERSION\"/g" application.nix
 
