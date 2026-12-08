@@ -27,7 +27,8 @@ fi
 
 set -u
 
-cd "$(dirname "$0")/.."
+INITIAL_GIT_DIR=$(realpath "$(dirname "$0")/..")
+cd "$INITIAL_GIT_DIR"
 
 # ----------- Helpers --------------
 
@@ -85,7 +86,7 @@ on_error() {
     echo "Build failed (exit code $exit_code), running cleanup..."
 
     # make sure we are back in the toplevel
-    cd "$(git rev-parse --git-common-dir)/.."
+    cd "$INITIAL_GIT_DIR"
     git checkout "$INITIAL_REF"
 
     if [[ -d "$BUILD_DIR" ]]; then
