@@ -78,7 +78,7 @@ def run_vm(system, qemu_opts, kernel_arguments, enable_opengl=False, attach=Fals
                 '-chardev', 'stdio,id=backdoor,mux=on,signal=off',
                 '-mon', 'chardev=backdoor',
             ]
-            print("Console attached (Ctrl+A h for help, Ctrl+A x to exit).")
+            print("Console attached (Ctrl+a h for help, Ctrl+a x to exit).")
         else:
             backdoor_opts = [
                 '-chardev', 'socket,id=backdoor,path={}/backdoor,server=on,wait=off'.format(backdoor_dir),
@@ -173,7 +173,7 @@ if __name__ == '__main__':
     parser.add_argument(
         '--attach',
         action='store_true',
-        help="Attach the VM console and QEMU monitor directly to stdio. Ctrl+A is used as the QEMU escape/control key."
+        help="Attach the VM console and QEMU monitor directly to stdio. Ctrl+a is used as the QEMU escape/control key."
     )
     parser.add_argument(
         '--opengl',
