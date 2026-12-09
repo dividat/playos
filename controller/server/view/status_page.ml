@@ -119,27 +119,42 @@ let suggested_action_of_state (update : Update.state) (rauc : rauc_state)
       (fun ({ booted; inactive; _ } : Update.version_info) -> booted = inactive)
       update.version_info
   in
-  match (update.system_status, rauc, slots_have_same_versions) with
-  | RebootRequired, _, _ ->
-      Some (Definition.description reboot_call)
-  | OutOfDateVersionSelected, Status _, _ ->
-      Some (Definition.description (switch_to_newer_system_call target_slot))
-  | ReinstallRequired, _, _ ->
-      Some (Definition.description (reinstall_call target_slot))
-  | UpToDate, Status _, Some false ->
-      (* other slot being newer is covered by OutOfDateVersionSelected above *)
-      Some (Definition.description (switch_to_older_system_call target_slot))
-  | NeedsUpdate, _, _ ->
-      (* wait for a failed or succesful attempted update, don't offer switch option *)
+  let fallback_err_action =
+    Some (Definition.description (switch_to_other_slot_on_err target_slot))
+  in
+  match rauc with
+  | Installing ->
+      (* should not be reachable, don't offer any options *)
       None
-  | UpToDate, _, Some true ->
-      (* don't offer to switch if both slots have same version *)
-      None
-  | _, Installing, _ ->
-      (*  don't offer to switch if RAUC reports installing (should not be reachable) *)
-      None
-  | _ ->
-      Some (Definition.description (switch_to_other_slot_on_err target_slot))
+  | Error _ ->
+      (* if RAUC is in error, update_state is either obsolete or err *)
+      fallback_err_action
+  | Status _ -> (
+    match update.system_status with
+    | RebootRequired ->
+        Some (Definition.description reboot_call)
+    | OutOfDateVersionSelected ->
+        Some (Definition.description (switch_to_newer_system_call target_slot))
+    | ReinstallRequired ->
+        Some (Definition.description (reinstall_call target_slot))
+    | NeedsUpdate ->
+        (* wait for a failed or succesful attempted update, don't offer switch option *)
+        None
+    | UpdateError _ ->
+        fallback_err_action
+    | UpToDate -> (
+      match slots_have_same_versions with
+      | Some true ->
+          (* don't offer to switch if both slots have same version *)
+          None
+      | Some false ->
+          (* other slot being newer is covered by OutOfDateVersionSelected above *)
+          Some (Definition.description (switch_to_older_system_call target_slot))
+      | None ->
+          (* should not be reachable, since UpToDate implies version_info is available, but offer fallback *)
+          fallback_err_action
+    )
+  )
 
 let watchdog_controls watchdog_disabled =
   let explanation =
