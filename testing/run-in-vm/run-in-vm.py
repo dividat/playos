@@ -59,7 +59,7 @@ def system_partition(system):
             subprocess.run(["fusermount", "-u", sp + "/nix/store"])
 
 
-def run_vm(system, qemu_opts, kernel_arguments, enable_opengl=False):
+def run_vm(system, qemu_opts, kernel_arguments, enable_opengl=False, attach=False):
     with system_partition(system) as sp, tempfile.TemporaryDirectory(
             prefix="playos-backdoor-") as backdoor_dir:
         kernel = sp + '/kernel'
@@ -73,19 +73,28 @@ def run_vm(system, qemu_opts, kernel_arguments, enable_opengl=False):
         video_opts = QEMU_OPENGL_OPTS if enable_opengl else QEMU_NO_OPENGL_OPTS
         print("\nsystem partition at:\n\t{}".format(sp))
         print("Kernel arguments:\n\t{}".format(kernel_arguments))
-        print("Backdoor activated. Access console with following command:\n\tsocat STDIO,raw,echo=0,escape=0x03 UNIX:{}/backdoor".format(backdoor_dir))
+        if attach:
+            backdoor_opts = [
+                '-chardev', 'stdio,id=backdoor,mux=on,signal=off',
+                '-mon', 'chardev=backdoor',
+            ]
+            print("Console attached (Ctrl+A h for help, Ctrl+A x to exit).")
+        else:
+            backdoor_opts = [
+                '-chardev', 'socket,id=backdoor,path={}/backdoor,server=on,wait=off'.format(backdoor_dir),
+            ]
+            print("Backdoor activated. Access console with following command:\n\tsocat STDIO,raw,echo=0,escape=0x03 UNIX:{}/backdoor".format(backdoor_dir))
         _qemu([
             '-kernel', kernel,
             '-initrd', initrd,
             '--virtfs', virtfs_opts,
             '-append', kernel_arguments,
             # Unused shell. This is used by the "backdoor" in <nixos/modules/test-instrumentation.nix>.
-            # TODO: Set up a Unix Socket from Python and connect to shell
             '-chardev', 'socket,id=shell,path={}/not-working-shell,server=on,wait=off'.format(backdoor_dir),
             '-device', 'virtio-serial',
             '-device', 'virtconsole,chardev=shell',
             # This is hvc1 and will show a login prompt
-            '-chardev', 'socket,id=backdoor,path={}/backdoor,server=on,wait=off'.format(backdoor_dir),
+        ] + backdoor_opts + [
             '-device', 'virtio-serial',
             '-device', 'virtconsole,chardev=backdoor'
         ] + video_opts + qemu_opts)
@@ -137,7 +146,7 @@ def main(opts):
             exit(1)
     else:
         run_vm(TESTING_SYSTEM_TOP_LEVEL, opts.qemu_options, opts.kernel_args,
-               enable_opengl=opts.enable_opengl)
+               enable_opengl=opts.enable_opengl, attach=opts.attach)
 
 
 if __name__ == '__main__':
@@ -160,6 +169,11 @@ if __name__ == '__main__':
         default=[],
         help=
         "Additional Kernel Arguments to pass. Note that these arguments are ignored when booting from disk (as the bootloader specifies the kernel arguments)."
+    )
+    parser.add_argument(
+        '--attach',
+        action='store_true',
+        help="Attach the VM console and QEMU monitor directly to stdio. Ctrl+A is used as the QEMU escape/control key."
     )
     parser.add_argument(
         '--opengl',

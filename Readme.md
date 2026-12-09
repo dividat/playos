@@ -77,8 +77,8 @@ To create and run a VM, run:
 ./result/bin/run-in-vm
 ```
 
-In order to get the vm system journal, look at the output of `run-in-vm`
-for a command starting with `socat`.
+You can get a root terminal by attaching directly to the console using
+`--attach`.
 
 By default, the VM is started without OpenGL support, use `--opengl` to enable
 it. This requires [Mesa with VirGL support on
