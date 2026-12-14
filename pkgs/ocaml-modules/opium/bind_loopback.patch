@@ -1,0 +1,17 @@
+In Opium 0.18 the server unconfigurably binds to bindall, so that only
+the firewall protects it from external access. This is a needless
+violation of defense in depth. Bind to the loopback adress instead.
+--- i/opium/app.ml
++++ w/opium/app.ml
+@@ -15,7 +15,9 @@ let run_unix ?ssl t ~port =
+       ~default:(`TCP (`Port port))
+       ~f:(fun (c, k) -> `TLS (c, k, `No_password, `Port port))
+   in
+-  Server.create ~mode
++  Conduit_lwt_unix.init ~src:"127.0.0.1" () >>= fun conduit_ctx ->
++  let ctx = Cohttp_lwt_unix.Net.init ~ctx:conduit_ctx () in
++  Server.create ~ctx ~mode
+     (Server.make
+        ~callback:(fun _ req body ->
+          let req = Request.create ~body req in
+
