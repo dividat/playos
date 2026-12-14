@@ -49,6 +49,10 @@ let
     baseS3URL = "http://playos-test-disks.dividump.xyz/by-tag";
     # Generated via ./build release-disk and .github/workflows/release-tag.yml
     # See https://github.com/dividat/playos/releases
+    #
+    # To add a new entry you can precompute the hash for the image running
+    # `nix store prefetch-file` on the HTTPS version of the URL (which you find in
+    # the release notes on GitHub at https://github.com/dividat/playos/releases).
     diskImageURLs = {
         "2020.7.0-DISK" = { # oldest PlayOS containing a "modern" GRUB config
             url = "${baseS3URL}/playos-release-disk-2020.7.0-DISK.img.zst";
