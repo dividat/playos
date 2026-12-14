@@ -20,12 +20,15 @@ else
     echo "Previous proper release tag is: $prev_tag" >&2
 fi
 
+TEST_DISK_HASH=$(nix hash file "$(readlink ./result/playos-release-disk-$RELEASE_TAG.img.zst)")
+
 echo -e "
 # Release $RELEASE_TAG
 
 ## Artifacts
 
 - Test disk: [https://playos-test-disks.dividump.xyz/by-tag/playos-release-disk-$RELEASE_TAG.img.zst](https://playos-test-disks.dividump.xyz/by-tag/playos-release-disk-$RELEASE_TAG.img.zst)
+- Test disk hash: \`$TEST_DISK_HASH\`
 
 ## Changelog
 
