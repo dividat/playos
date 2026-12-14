@@ -82,6 +82,10 @@ let
             url = "${baseS3URL}/playos-release-disk-2026.3.0.img.zst";
             hash = "sha256-q8h4YRBRGzpm5ymGxardKVZTbq09x0wsoWWaejScQFo=";
         };
+        "2026.11.0" = {
+            url = "${baseS3URL}/playos-release-disk-2026.11.0.img.zst";
+            hash = "sha256-uXendyi/QYmgFEGLkPNBNeKPnURUgSfk5XzSy0tRiSM=";
+        };
     };
 
     mkNextSystemBundle = { pkgs, version, updateUrlDomain, kioskUrlDomain }:
@@ -105,7 +109,7 @@ in
     kioskUrlDomain ? "kiosk-server.local",
 
     # PlayOS system we are updating from
-    baseSystemVersion ? "2026.3.0",
+    baseSystemVersion ? "2026.11.0",
 
     # A zstd-compressed PlayOS disk image
     baseSystemDiskImage ? (pkgs.fetchurl diskImageURLs.${baseSystemVersion})
