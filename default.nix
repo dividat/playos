@@ -58,6 +58,19 @@ let
 
     greeting = lib.attrsets.attrByPath [ "greeting" ] (label: label) application;
 
+    # core PlayOS module (base + application)
+    playosModule = {
+      imports = [
+        (import ./base {
+          inherit pkgs kioskUrl playos-controller greeting;
+          inherit safeProductName fullProductName version;
+        })
+        application.module
+      ];
+      # lock down pkgs to prevent overrides in e.g. tests
+      _module.args.pkgs = lib.mkForce pkgs;
+    };
+
     # Controller
     playos-controller = import ./controller {
       pkgs = pkgs;
@@ -75,7 +88,6 @@ let
 
     # System image as used in full installation
     systemImage = callPackage ./system-image {
-        application = application;
         extraModules = extraModules;
     };
 
@@ -101,7 +113,7 @@ let
 
     # NixOS system toplevel with test machinery
     # used for run-in-vm (without --disk) and testing/integration
-    testingToplevel = callPackage ./testing/system { application = application; };
+    testingToplevel = callPackage ./testing/system { };
 
     # Disk image containing pre-installed system
     disk =

@@ -1,17 +1,11 @@
 # Build NixOS system
-{pkgs, lib, kioskUrl, playos-controller, application, squashfsCompressionOpts}:
+{pkgs, lib, playosModule, application, squashfsCompressionOpts}:
 with lib;
 let nixos = pkgs.importFromNixos ""; in
 (nixos {
   configuration = {...}: {
     imports = [
-      # Base layer
-      ((import ../base) {
-        inherit pkgs kioskUrl playos-controller;
-        inherit (application) safeProductName fullProductName greeting version;
-      })
-      # Application-specific
-      application.module
+      playosModule
 
       (pkgs.importFromNixos "modules/installer/cd-dvd/iso-image.nix")
     ];
