@@ -55,9 +55,20 @@ pkgs.testers.runNixOSTest {
         virtualisation.forwardPorts = [
             {   from = "host";
                 host.port = 13333;
-                guest.port = 3333;
+                guest.port = 13333;
             }
         ];
+        systemd.sockets.test-controller-proxy = {
+          wantedBy = [ "sockets.target" ];
+          listenStreams = [ "0.0.0.0:13333" ];
+        };
+        systemd.services.test-controller-proxy = {
+          requires = [ "playos-controller.service" ];
+          after = [ "playos-controller.service" ];
+          serviceConfig = {
+            ExecStart = "${pkgs.systemd}/lib/systemd/systemd-socket-proxyd 127.0.0.1:3333";
+          };
+        };
 
         # === dnsmasq + static IPs for wlan0*
 
