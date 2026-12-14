@@ -1,7 +1,7 @@
 rec {
     fullProductName = "Dividat PlayOS";
     safeProductName = "playos";
-    version = "2026.11.0-VALIDATION";
+    version = "2026.11.0";
 
     greeting = label: ''
                                      _
