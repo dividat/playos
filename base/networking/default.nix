@@ -103,8 +103,6 @@ in
       '';
     };
   };
-  # Issue 1: Make sure connman starts after wpa_supplicant
-  systemd.services."connman".after = wpaSupplicantServices;
 
   # connman provides /etc/resolv.conf (via its built-in DNS proxy).
   # Use the standard nss-lookup.target synchronization point so services
