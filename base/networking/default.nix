@@ -62,6 +62,22 @@ in
       EnableOnlineCheck=false
     '';
   };
+  # ConnMan v1.42 defaults to WiFi disabled and thus performs an rfkill to
+  # softblock it, which during boot seems to sometimes race with the
+  # playos-controller enabling WiFi, so that WiFi stays blocked and can only
+  # be unblocked by a reboot or service restart.
+  # To work around this, we pre-initialize ConnMan's mutable settings file
+  # enabling WiFi. From ConnMan v2 `DefaultEnabledTechnologies` allows doing
+  # the same via the static config file.
+  systemd.services.connman.preStart = ''
+    if [ ! -e /var/lib/connman/settings ]; then
+      cat > /var/lib/connman/settings <<'EOF'
+    [WiFi]
+    Enable=true
+    EOF
+      chmod 0600 /var/lib/connman/settings
+    fi
+  '';
 
   # connman runs a local caching DNS proxy and manages /etc/resolv.conf
   networking.resolvconf.enable = false;
@@ -99,8 +115,6 @@ in
       '';
     };
   };
-  # Issue 1: Make sure connman starts after wpa_supplicant
-  systemd.services."connman".after = wpaSupplicantServices;
 
   # connman provides /etc/resolv.conf (via its built-in DNS proxy).
   # Use the standard nss-lookup.target synchronization point so services
@@ -110,20 +124,6 @@ in
 
   # avahi-daemon needs /etc/resolv.conf to be available before it starts
   systemd.services."avahi-daemon".after = [ "nss-lookup.target" ];
-  # Issue 2: Restart wpa_supplicant (and thereby connman) after rfkill unblock of wlan
-  #          This addresses the problem of wpa_supplicant with connman not seeing any
-  #          networks if wlan was initially soft blocked. (https://web.archive.org/web/20191211094135/https://01.org/jira/browse/CM-670)
-  services.udev.packages = [ pkgs.rfkill_udev ];
-  environment.etc."rfkill.hook".source = pkgs.writeShellScript "rfkill.hook" ''
-    # States: 1 - normal, 0 - soft-blocked, 2 - hardware-blocked
-    if [ "$RFKILL_STATE" == 1 ]; then
-      # Wait an instant. Immediate restart gets wpa_supplicant stuck in the same way.
-      sleep 5
-
-      ${config.systemd.package}/bin/systemctl try-restart \
-        ${toString wpaSupplicantServices}
-    fi
-  '';
 
   # Make connman folder persistent
   playos.storage.persistentFolders."/var/lib/connman" = {
