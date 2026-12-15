@@ -29,4 +29,8 @@ buildDunePackage {
   propagatedBuildInputs = [
     opium_kernel cmdliner cohttp-lwt-unix magic-mime logs stringext
   ];
+
+  patches = [
+    ./bind_loopback.patch
+  ];
 }
