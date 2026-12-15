@@ -51,6 +51,11 @@ runs:
         df -h
     shell: bash
 
+  - name: Remove flaky Microsoft APT repositories on GitHub-hosted runners
+    run: |
+      sudo rm -f /etc/apt/sources.list.d/*microsoft*
+    shell: bash
+
   - name: Install task-spooler
     run: |
       sudo apt-get update
