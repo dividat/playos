@@ -1,3 +1,7 @@
+## Changed
+
+- os: Disable WiFi power saving to improve connection robustness
+
 # [2026.11.0] - 2026-12-14
 
 # [2026.11.0-VALIDATION] - 2026-10-30
