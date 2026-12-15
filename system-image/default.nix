@@ -1,18 +1,11 @@
 # Build an installable system image assuming a disk layout of a full A/B installation
-{pkgs, lib, updateCert, kioskUrl, watchdogUrls, playos-controller, application, extraModules ? [ ] }:
+{pkgs, lib, updateCert, watchdogUrls, playosModule, extraModules ? [ ] }:
 with lib;
 let nixos = pkgs.importFromNixos ""; in
 (nixos {
   configuration = {...}: {
     imports = [
-      # Base layer of PlayOS
-      ((import ../base) {
-        inherit pkgs kioskUrl playos-controller;
-        inherit (application) safeProductName fullProductName greeting version;
-      })
-
-      # Application-specific module
-      application.module
+      playosModule
     ] ++ extraModules;
 
     # Storage
