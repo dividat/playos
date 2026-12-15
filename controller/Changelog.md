@@ -2,14 +2,14 @@
 
 # [2026.11.0-VALIDATION] - 2026-10-30
 
-# Added
+## Added
 
 - controller: Display details for each interface in Network page
 - kiosk: Show more detailed information on network error
 - kiosk: Add new remote control to known device list
 - os: Added localization options for Danish and Turkish
 
-# Changed
+## Changed
 
 - os: Pin versions of permanent components produced by installer
 - controller: Allow configuring static IP and DNS servers separately
@@ -31,11 +31,11 @@
 
 # [2026.3.0-VALIDATION.1] - 2026-03-12
 
-# Added
+## Added
 
 - kiosk: Clear cached files if kiosk fails to start repeatedly
 
-# Changed
+## Changed
 
 - driver: Upgrade driver to 2.8.1 to remove irrelevant error log
 
