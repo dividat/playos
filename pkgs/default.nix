@@ -17,6 +17,15 @@ let
       rauc = (import ../skeleton/pkgs).rauc;
 
       ocamlPackages = super.ocamlPackages.overrideScope (self: super: {
+        # Need to stick to cmdliner because opium is incompatible with v2
+        cmdliner = super.cmdliner.override {
+          version = "1.3.0";
+          # src is derived from version, see
+          # https://github.com/NixOS/nixpkgs/blob/1a164748c5d5451df848db85587cb879247d700a/pkgs/development/ocaml-modules/cmdliner/default.nix#L14-L21
+          #__intentionallyOverridingVersion = true;
+        };
+	# We don't use js_of_ocaml and it would require cmdline v2
+	logs = super.logs.override { jsooSupport = false; };
         semver = self.callPackage ./ocaml-modules/semver {};
         obus = self.callPackage ./ocaml-modules/obus {};
         opium = self.callPackage ./ocaml-modules/opium {};
