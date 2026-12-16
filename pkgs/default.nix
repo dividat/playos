@@ -27,6 +27,7 @@ let
 	# We don't use js_of_ocaml and it would require cmdline v2
 	logs = super.logs.override { jsooSupport = false; };
         semver = self.callPackage ./ocaml-modules/semver {};
+        lwt_log = self.callPackage ./ocaml-modules/lwt_log {};
         obus = self.callPackage ./ocaml-modules/obus {};
         opium = self.callPackage ./ocaml-modules/opium {};
         opium_kernel = self.callPackage ./ocaml-modules/opium_kernel {};
