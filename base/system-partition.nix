@@ -43,6 +43,7 @@ in
       "/nix/store" = {
         # Bind mount nix store
         device = "/mnt/system/nix/store";
+        fsType = "none";
         options = [ "bind" ];
       };
     };

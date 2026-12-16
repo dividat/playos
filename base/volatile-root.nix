@@ -67,6 +67,7 @@ with lib;
       (lib.mapAttrs
       (n: config: {
         device = "${cfgPart.mountPath}${n}";
+        fsType = "none";
         options = [ "bind" "noexec" ];
       })
       cfg.persistentFolders) //
