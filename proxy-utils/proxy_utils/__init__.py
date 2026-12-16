@@ -6,10 +6,13 @@ The main entrypoint is `get_current_proxy`. The caller is expected
 to set up a DBus system session, see `kiosk_browser/proxy.py` or `wachdog.py` for
 examples.
 """
-from urllib.parse import quote, unquote, urlparse
-import dbus # type: ignore
 import logging
 from dataclasses import dataclass
+from urllib.parse import quote, unquote, urlparse
+
+import dbus  # type: ignore
+
+logger = logging.getLogger('proxy_utils')
 
 @dataclass
 class Credentials:
@@ -78,7 +81,7 @@ def parse_proxy_url(url: str) -> ProxyConf | None:
         else:
             return ProxyConf(parsed.hostname, parsed.port, None)
     else:
-        logging.warning("Hostname or port missing in proxy url")
+        logger.warning("Hostname or port missing in proxy url")
         return None
 
 def get_current_proxy(bus) -> ProxyConf | None:
