@@ -149,7 +149,7 @@ in
 
       services.influxdb.dataDir = "/var/lib/influxdb"; # use the standard dir
 
-      services.influxdb.extraConfig = {
+      services.influxdb.settings = {
         reporting-disabled = true;
 
         http = {

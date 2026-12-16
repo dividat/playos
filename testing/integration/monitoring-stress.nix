@@ -109,7 +109,7 @@ pkgs.testers.runNixOSTest {
           playos.monitoring.localRetention = "${toString localRetentionWeeks}w";
 
           # enable frequent compaction to observe results quickly
-          services.influxdb.extraConfig.data = {
+          services.influxdb.settings.data = {
             cache-snapshot-write-cold-duration = "1m";
             compact-full-write-cold-duration = "1m";
           };
