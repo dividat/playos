@@ -69,7 +69,9 @@ python3Packages.buildPythonApplication rec {
       ;
 
   dontWrapQtApps = true;
-  makeWrapperArgs = [ "\${qtWrapperArgs[@]}" ];
+  preFixup = ''
+    makeWrapperArgs+=("''${qtWrapperArgs[@]}")
+  '';
 
   postInstall = ''
     cp -r images/ $out/images
