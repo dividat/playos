@@ -32,7 +32,7 @@ python3Packages.buildPythonApplication rec {
     pytest-qt
     pytest-xvfb # needed for qt tests
     types-requests
-  ] ++ [ xorg.xvfb ];
+  ] ++ [ xvfb ];
 
   nativeBuildInputs = [
     qt6.wrapQtAppsHook

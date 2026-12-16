@@ -48,7 +48,7 @@ in
         connman
         gnugrep
         gawk
-        xorg.xrandr
+        xrandr
         opensc
         coreutils
         qrencode
