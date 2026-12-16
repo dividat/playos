@@ -63,7 +63,7 @@ python3Packages.buildPythonApplication rec {
         requests
         playos-proxy-utils
       ]
-      ++ lib.optionals stdenv.isLinux [ evdev ]
+      ++ lib.optionals stdenv.hostPlatform.isLinux [ evdev ]
       )
 
       ;
