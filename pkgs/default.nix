@@ -3,9 +3,9 @@
 let
 
   nixpkgs = builtins.fetchTarball {
-    # release-25.11 2026-04-30
-    url = "https://github.com/NixOS/nixpkgs/archive/5a9c58fc6ac2ec48bf9cf4c07de27f912b1ed1cc.tar.gz";
-    sha256 = "0s0r78hddzrb5hnc95l0qlg6lfk7lwp3sl49adj3fc96yjfr63va";
+    # nixos-26.11 2026-12-16
+    url = "https://github.com/NixOS/nixpkgs/archive/58ac2f0e900fb9d4929b18f4e4c5864aeabeb978.tar.gz";
+    sha256 = "0ak3ljpbbpr1k4wik4v9ippkn66am1wxyvmpn1g6jsmparxs933i";
   };
 
   overlay =
