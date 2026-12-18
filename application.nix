@@ -35,7 +35,7 @@ Press Ctrl+Alt+F1 to return to the graphical session.
         runtimeInputs = with pkgs; [
           gnugrep
           gawk
-          xorg.xrandr
+          xrandr
           bash
         ];
         text = (builtins.readFile ./application/select-display.sh);
@@ -197,7 +197,7 @@ Press Ctrl+Alt+F1 to return to the graphical session.
           };
 
           sessionCommands = ''
-            ${pkgs.xorg.xrdb}/bin/xrdb -merge <<EOF
+            ${pkgs.xrdb}/bin/xrdb -merge <<EOF
               Xcursor.theme: ${pkgs.breeze-contrast-cursor-theme.themeName}
             EOF
           '';
@@ -362,10 +362,10 @@ Press Ctrl+Alt+F1 to return to the graphical session.
         user = "root";
         group = "root";
       };
-      services.journald.extraConfig = ''
-        Storage=persistent
-        SystemMaxUse=750M
-      '';
+      services.journald.settings.Journal = {
+        Storage = "persistent";
+        SystemMaxUse = "750M";
+      };
 
       # Set a low default timeout when stopping services, to prevent the Windows 95 shutdown experience
       systemd.settings.Manager = {

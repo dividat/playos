@@ -14,7 +14,7 @@ import proxy_utils
 import logging
 from dataclasses import dataclass
 import enum
-from typing import List
+from typing import list
 
 CLIENT_HEADERS = {'User-Agent': 'PlayOS watchdog 1.0'}
 CONNMAN_RESTART_COMMAND = "systemctl restart connman.service"
@@ -88,7 +88,7 @@ def perform_single_url_check(url, timeout, proxy=None) -> None | URLCheckError:
 
 
 # returned None signals success
-def perform_url_checks(urls, timeout, proxy: proxy_utils.ProxyConf | None) -> None | List[URLCheckError]:
+def perform_url_checks(urls, timeout, proxy: proxy_utils.ProxyConf | None) -> None | list[URLCheckError]:
     url_queue = deque(urls)
     errs = []
     while url_queue:
@@ -117,7 +117,7 @@ class StateNames(enum.StrEnum):
     SETTING_CHANGE_DELAY = "SETTING_CHANGE_DELAY"
 
 @dataclass(frozen=True)
-class StateNeverConnected():
+class StateNeverConnected:
     def __str__(self):
         return StateNames.NEVER_CONNECTED
 

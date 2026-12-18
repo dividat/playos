@@ -32,7 +32,7 @@ python3Packages.buildPythonApplication rec {
     pytest-qt
     pytest-xvfb # needed for qt tests
     types-requests
-  ] ++ [ xorg.xvfb ];
+  ] ++ [ xvfb ];
 
   nativeBuildInputs = [
     qt6.wrapQtAppsHook
@@ -63,13 +63,15 @@ python3Packages.buildPythonApplication rec {
         requests
         playos-proxy-utils
       ]
-      ++ lib.optionals stdenv.isLinux [ evdev ]
+      ++ lib.optionals stdenv.hostPlatform.isLinux [ evdev ]
       )
 
       ;
 
   dontWrapQtApps = true;
-  makeWrapperArgs = [ "\${qtWrapperArgs[@]}" ];
+  preFixup = ''
+    makeWrapperArgs+=("''${qtWrapperArgs[@]}")
+  '';
 
   postInstall = ''
     cp -r images/ $out/images

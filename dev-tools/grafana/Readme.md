@@ -64,7 +64,7 @@ Currently there are two ways to do this:
 You can build a modified version of PlayOS VM and forward the InfluxDB port to
 the host:
 - set `networking.firewall.enabled = false`
-- set `services.influxdb.extraConfig.http.bind-address = "0.0.0.0:8086"`
+- set `services.influxdb.settings.http.bind-address = "0.0.0.0:8086"`
 - build `./build vm`
 - run with `./result/bin/run-in-vm -q -enable-kvm -m 2048 -nic user,hostfwd=tcp::8086-:8086`
 

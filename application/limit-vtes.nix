@@ -11,7 +11,7 @@ let
 
     # Created a patched copy of xkeyboard_config, disabling unwanted VTs.
     customXkbDir = pkgs.runCommand "playos-xkb-dir" {
-      nativeBuildInputs = [ pkgs.xorg.lndir ];
+      nativeBuildInputs = [ pkgs.lndir ];
     } ''
       mkdir -p $out
 

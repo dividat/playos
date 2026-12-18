@@ -46,9 +46,43 @@ with lib;
 
       persistentFolders = mkOption {
         default = {};
-        description = ''Persistent folders.'';
-        # TODO: use submodule (see for example nixos/modules/system/etc/etc.nix)
-        type = types.attrs;
+        description = ''
+          Persistent folders stored under `playos.storage.persistentDataPartition.mountPath`
+          and bind-mounted to their corresponding paths on the root filesystem.
+        '';
+        example = literalExpression ''
+          {
+            "/home/play" = {
+              user = "play";
+              group = "users";
+              mode = "0700";
+            };
+          }
+        '';
+        type = types.attrsOf (types.submodule ({ name, ... }: {
+          options = {
+            mode = mkOption {
+              type = types.str;
+              description = "Permissions mode applied to the persistent directory on activation.";
+            };
+
+            user = mkOption {
+              type = types.str;
+              description = "Owner user applied to the persistent directory on activation.";
+            };
+
+            group = mkOption {
+              type = types.str;
+              description = "Owner group applied to the persistent directory on activation.";
+            };
+
+            options = mkOption {
+              type = types.listOf types.str;
+              default = [ "bind" "noexec" ];
+              description = "Bind-mount options passed to `fileSystems.<name>.options`.";
+            };
+          };
+        }));
       };
     };
 
@@ -67,7 +101,8 @@ with lib;
       (lib.mapAttrs
       (n: config: {
         device = "${cfgPart.mountPath}${n}";
-        options = [ "bind" "noexec" ];
+        fsType = "none";
+        options = config.options;
       })
       cfg.persistentFolders) //
       {

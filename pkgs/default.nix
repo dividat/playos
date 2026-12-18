@@ -3,9 +3,9 @@
 let
 
   nixpkgs = builtins.fetchTarball {
-    # release-25.11 2026-04-30
-    url = "https://github.com/NixOS/nixpkgs/archive/5a9c58fc6ac2ec48bf9cf4c07de27f912b1ed1cc.tar.gz";
-    sha256 = "0s0r78hddzrb5hnc95l0qlg6lfk7lwp3sl49adj3fc96yjfr63va";
+    # nixos-26.11 2026-12-16
+    url = "https://github.com/NixOS/nixpkgs/archive/58ac2f0e900fb9d4929b18f4e4c5864aeabeb978.tar.gz";
+    sha256 = "0ak3ljpbbpr1k4wik4v9ippkn66am1wxyvmpn1g6jsmparxs933i";
   };
 
   overlay =
@@ -17,7 +17,17 @@ let
       rauc = (import ../skeleton/pkgs).rauc;
 
       ocamlPackages = super.ocamlPackages.overrideScope (self: super: {
+        # Need to stick to cmdliner because opium is incompatible with v2
+        cmdliner = super.cmdliner.override {
+          version = "1.3.0";
+          # src is derived from version, see
+          # https://github.com/NixOS/nixpkgs/blob/1a164748c5d5451df848db85587cb879247d700a/pkgs/development/ocaml-modules/cmdliner/default.nix#L14-L21
+          #__intentionallyOverridingVersion = true;
+        };
+	# We don't use js_of_ocaml and it would require cmdline v2
+	logs = super.logs.override { jsooSupport = false; };
         semver = self.callPackage ./ocaml-modules/semver {};
+        lwt_log = self.callPackage ./ocaml-modules/lwt_log {};
         obus = self.callPackage ./ocaml-modules/obus {};
         opium = self.callPackage ./ocaml-modules/opium {};
         opium_kernel = self.callPackage ./ocaml-modules/opium_kernel {};
