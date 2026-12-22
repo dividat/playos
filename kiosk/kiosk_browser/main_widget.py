@@ -212,6 +212,12 @@ class MainWidget(QtWidgets.QWidget):
             time.sleep(1)
         self._resize_to_screen(new_primary.geometry())
 
+    def show_window(self):
+        if self._fullscreen:
+            self.showFullScreen()
+        else:
+            self.show()
+
     def _resize_to_screen(self, new_geom):
         screen_size = new_geom.size()
         logging.info(f"Resizing widget based on new screen size: {screen_size}")
@@ -219,10 +225,8 @@ class MainWidget(QtWidgets.QWidget):
             # Without a Window Manager, showFullScreen does not work under X,
             # so set the window size to the primary screen size.
             self.resize(screen_size)
-            self.showFullScreen()
         else:
             self.resize(QtCore.QSize(round(screen_size.width() / 2), round(screen_size.height() / 2)))
-            self.show()
 
     def resizeEvent(self, event):
         if self._keyboardWidget:
