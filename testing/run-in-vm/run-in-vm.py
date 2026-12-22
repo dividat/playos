@@ -19,12 +19,12 @@ QEMU_SYSTEM_X86_64 = "@qemu@/bin/qemu-system-x86_64"
 QEMU_IMG = "@qemu@/bin/qemu-img"
 
 QEMU_OPENGL_OPTS = [
-    '-device', 'virtio-vga-gl',
+    '-device', 'virtio-vga-gl,xres=1920,yres=1080',
     '-display', 'gtk,gl=on',
 ]
 
 QEMU_NO_OPENGL_OPTS = [
-    '-vga', 'virtio'
+    '-device', 'virtio-vga,xres=1920,yres=1080',
 ]
 
 DEFAULT_QEMU_OPTS = [
@@ -63,10 +63,12 @@ def run_vm(system, qemu_opts, kernel_arguments, enable_opengl=False, attach=Fals
     with system_partition(system) as sp, tempfile.TemporaryDirectory(
             prefix="playos-backdoor-") as backdoor_dir:
         kernel = sp + '/kernel'
-        kernel_arguments = (' ').join(kernel_arguments + [
+        kernel_arguments = (' ').join([
             'systemd.machine_id=f414cca8312548d29689ebf287fb67e0',
-            'rauc.slot=a', 'console=tty0', 'console=hvc1'
-        ])
+            'rauc.slot=a', 'console=tty0', 'console=hvc1',
+            'quiet', 'splash', 'plymouth.ignore-serial-consoles',
+            'loglevel=3', 'systemd.show_status=auto',
+        ] + kernel_arguments)
         initrd = sp + '/initrd'
         virtfs_opts = 'local,path={},security_model=none,multidevs=remap,mount_tag=system,readonly=on'.format(
             sp)
