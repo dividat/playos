@@ -115,6 +115,8 @@ Flash the ISO in `./result/` to a USB stick and boot or install PlayOS.
 
 Building a complete system takes time, so it is a good idea to test at the component or QEMU VM level first, where possible.
 
+You can also build netboot images and boot via PXE, see [dev-tools/pxe](dev-tools/pxe).
+
 ### Automated Testing
 
 There are 4 types of automated tests:

@@ -94,7 +94,7 @@ let
     # Wrapper to create the system image archive
     createSystemImageTar = callPackage ./system-image/create-system-image-tar.nix {};
 
-    # USB live system
+    # Live system
     live = callPackage ./live { application = application; };
 
     # PlayOS skeleton components
@@ -104,7 +104,7 @@ let
     # Script to deploy updates
     deploy-update = callPackage ./deployment/deploy-update {
       application = application;
-      live = if buildLive then live else "";
+      live = if buildLive then live.isoImage else "";
       installer = if buildInstaller then installer.isoImage else "";
     };
 
@@ -187,7 +187,7 @@ with pkgs; stdenv.mkDerivation {
     chmod +x $out/bin/run-in-vm
   ''
   + lib.optionalString buildLive ''
-    ln_checked ${components.live}/iso/${components.live.isoName} $out/${components.safeProductName}-live-${components.version}.iso
+    ln_checked ${components.live.isoImage}/iso/${components.live.isoImage.isoName} $out/${components.safeProductName}-live-${components.version}.iso
   ''
   + lib.optionalString buildDisk ''
     ln_checked ${components.disk} $out/${components.safeProductName}-disk-${components.version}.img
