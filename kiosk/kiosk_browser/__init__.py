@@ -2,7 +2,7 @@ import sys
 import os
 import logging
 import signal
-from PyQt6.QtCore import Qt, QUrl
+from PyQt6.QtCore import Qt, QTimer, QUrl
 from PyQt6.QtGui import QKeySequence
 from PyQt6.QtWidgets import QApplication
 
@@ -56,6 +56,11 @@ def start(kiosk_url, settings_url, toggle_settings_key, max_cache_size, fullscre
 
     signal.signal(signal.SIGINT, quit_on_signal)
     signal.signal(signal.SIGTERM, quit_on_signal)
+
+    # Foreground with a slight delay to ensure most of the initialization is
+    # done (avoids prematurely overpainting anything previously visible as boot
+    # as the boot "splash").
+    QTimer.singleShot(300, mainWidget.show_window)
 
     # Start application
     sys.exit(app.exec())

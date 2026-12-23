@@ -200,15 +200,23 @@ class MainWidget(QtWidgets.QWidget):
 
     def handle_screen_change(self, new_primary):
         logging.info(f"Primary screen changed to {new_primary.name()}")
-        if self._primary_screen_con is not None:
+        is_initial = self._primary_screen_con is None
+        if not is_initial:
             QtCore.QObject.disconnect(self._primary_screen_con)
 
         self._primary_screen_con = \
             new_primary.geometryChanged.connect(self._resize_to_screen)
 
-        # Precautionary sleep to allow Chromium to update screens
-        time.sleep(1)
+        if not is_initial:
+            # Precautionary sleep to allow Chromium to update screens
+            time.sleep(1)
         self._resize_to_screen(new_primary.geometry())
+
+    def show_window(self):
+        if self._fullscreen:
+            self.showFullScreen()
+        else:
+            self.show()
 
     def _resize_to_screen(self, new_geom):
         screen_size = new_geom.size()
@@ -217,10 +225,8 @@ class MainWidget(QtWidgets.QWidget):
             # Without a Window Manager, showFullScreen does not work under X,
             # so set the window size to the primary screen size.
             self.resize(screen_size)
-            self.showFullScreen()
         else:
             self.resize(QtCore.QSize(round(screen_size.width() / 2), round(screen_size.height() / 2)))
-            self.show()
 
     def resizeEvent(self, event):
         if self._keyboardWidget:

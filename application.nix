@@ -47,6 +47,7 @@ Press Ctrl+Alt+F1 to return to the graphical session.
         ./application/power-management/default.nix
         ./application/limit-vtes.nix
         ./application/trim.nix
+        ./application/splash.nix
       ];
 
       assertions = with lib; [
@@ -159,14 +160,6 @@ Press Ctrl+Alt+F1 to return to the graphical session.
             name = sessionName;
             bgSupport = true; # We don't need wallpaper management tools
             start = ''
-              # Disable screen-saver control (screen blanking)
-              xset s off
-              xset s noblank
-              xset -dpms
-
-              # Select best display to output to
-              ${selectDisplay}/bin/select-display || true
-
               # Localization for xsession
               if [ -f /var/lib/gui-localization/lang ]; then
                 export LANG=$(cat /var/lib/gui-localization/lang)
@@ -196,7 +189,15 @@ Press Ctrl+Alt+F1 to return to the graphical session.
             autoLogin.timeout = 0;
           };
 
-          sessionCommands = ''
+          setupCommands = ''
+            # Disable screen-saver control (screen blanking)
+            ${pkgs.xorg.xset}/bin/xset s off
+            ${pkgs.xorg.xset}/bin/xset s noblank
+            ${pkgs.xorg.xset}/bin/xset -dpms
+
+            # Select best display to output to
+            ${selectDisplay}/bin/select-display || true
+
             ${pkgs.xorg.xrdb}/bin/xrdb -merge <<EOF
               Xcursor.theme: ${pkgs.breeze-contrast-cursor-theme.themeName}
             EOF
