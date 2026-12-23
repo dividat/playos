@@ -23,3 +23,9 @@ See docs in [mock-connman.py](mock-connman.py) for more details.
 ## Metric plotting in Grafana
 
 See Readme in [grafana](grafana/Readme.md).
+
+## PXE netboot server
+
+Serve and boot PlayOS images over the network.
+
+See Readme in [pxe](pxe/Readme.md).

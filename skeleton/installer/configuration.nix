@@ -1,7 +1,7 @@
-{ install-playos, squashfsCompressionOpts, systemMetadata, ... }:
+{ install-playos, systemMetadata, ... }:
 
 
-{ config, modulesPath, lib, ... }:
+{ config, lib, ... }:
 with lib;
 let
     safeProductName = "${systemMetadata.safeProductName}-installer";
@@ -27,10 +27,6 @@ let
 in
 
 {
-  imports = [
-    "${modulesPath}/installer/cd-dvd/iso-image.nix"
-  ];
-
   # Custom label when identifying OS
   system.nixos.label = "${safeProductName}-${version}";
 
@@ -101,17 +97,6 @@ in
       enable = true;
     };
   };
-
-  isoImage = {
-    isoName = "${safeProductName}-${version}.iso";
-    volumeID = substring 0 11 "PLAYOS_ISO";
-    makeEfiBootable = true;
-    makeUsbBootable = true;
-  } // lib.optionalAttrs (squashfsCompressionOpts != null)
-        { squashfsCompression = squashfsCompressionOpts; };
-
-  # Add Memtest86+ to the CD.
-  boot.loader.grub.memtest86.enable = true;
 
   # There is no state living past a single boot into whichever version this was built with
   system.stateVersion = lib.trivial.release;

@@ -1,47 +1,36 @@
-# Build NixOS system
-{pkgs, lib, playosModule, application, squashfsCompressionOpts}:
-with lib;
-let nixos = pkgs.importFromNixos ""; in
-(nixos {
-  configuration = {...}: {
-    imports = [
-      playosModule
+# Build PlayOS live image (ISO and netboot)
+{ pkgs, lib, playosModule, application, squashfsCompressionOpts }:
+let
+  nixos = pkgs.importFromNixos "";
+  configuration = import ./configuration.nix { inherit lib playosModule; };
+in
+{
+  isoImage = (nixos {
+    configuration = { ... }: {
+      imports = [
+        configuration
 
-      (pkgs.importFromNixos "modules/installer/cd-dvd/iso-image.nix")
-    ];
+        (pkgs.importFromNixos "modules/installer/cd-dvd/iso-image.nix")
+      ];
 
-    config = {
-      # ISO image customization
-      image.baseName = lib.mkForce "${application.safeProductName}-live-${application.version}";
-      isoImage = {
-        makeEfiBootable = true;
-        makeUsbBootable = true;
-        appendToMenuLabel = " Live System";
-      } // lib.optionalAttrs (squashfsCompressionOpts != null) { squashfsCompression = squashfsCompressionOpts; };
-
-      # Set up as completely volatile system
-      fileSystems."/boot" = {
-        device = "tmpfs";
-        fsType = "tmpfs";
-        options = [ "mode=0755" ];
-      };
-      playos.storage = {
-        systemPartition.enable = false;
-        persistentDataPartition = {
-          device = "tmpfs";
-          fsType = "tmpfs";
-          options = [ "mode=0755" ];
+      config = {
+        # ISO image customization
+        image.baseName = lib.mkForce "${application.safeProductName}-live-${application.version}";
+        isoImage = {
+          makeEfiBootable = true;
+          makeUsbBootable = true;
+          appendToMenuLabel = " Live System";
+        } // lib.optionalAttrs (squashfsCompressionOpts != null) {
+          squashfsCompression = squashfsCompressionOpts;
         };
       };
-
-      # Live system does not self update or need monitoring
-      playos.selfUpdate.enable = false;
-      playos.monitoring.enable = mkForce false;
-
-      # There is no persistent state for a live system
-      system.stateVersion = lib.trivial.release;
-
     };
+    system = "x86_64-linux";
+  }).config.system.build.isoImage;
+
+  netboot = import ../lib/mk-netboot.nix {
+    inherit pkgs squashfsCompressionOpts;
+    name = "${application.safeProductName}-live-netboot-${application.version}";
+    modules = [ configuration ];
   };
-  system = "x86_64-linux";
-}).config.system.build.isoImage
+}

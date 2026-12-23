@@ -1,0 +1,319 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+INTERFACE=""
+NETBOOT_DIR=""
+MODE="proxy"
+DEFAULT_DHCP_IP="10.10.0.1/24"
+ASSIGN_IP=""
+DHCP_RANGE=""
+HTTP_PORT="8080"
+USE_SNP="false"
+CONFIGURE_UFW="false"
+
+usage() {
+    cat <<EOF
+Usage: run-pxe -i INTERFACE [OPTIONS] PATH
+
+Serve a PlayOS netboot image over PXE (UEFI and BIOS) using iPXE chainloading
+over HTTP.
+
+PATH must be a netboot image directory containing bzImage, initrd, and
+netboot.ipxe.
+
+Required:
+    -i, --interface IFACE    Network interface to listen on
+    PATH                     Netboot image directory
+
+Networking options:
+    --mode proxy|dhcp        PXE DHCP mode (default: $MODE)
+                             - proxy: ProxyDHCP for an existing LAN with a DHCP server
+                             - dhcp:  Standalone DHCP + PXE for direct cable / isolated LAN
+    --ip CIDR                Assign an IPv4 address to INTERFACE if not already
+                             configured (in --mode dhcp, defaults to $DEFAULT_DHCP_IP
+                             when INTERFACE has no IPv4 address)
+    --dhcp-range RANGE       Custom dnsmasq dhcp-range for --mode dhcp
+                             (default: auto-derived from interface subnet)
+    --http-port PORT         HTTP port for serving kernel/initrd (default: $HTTP_PORT)
+    --snp                    Use snp.efi instead of ipxe.efi for UEFI clients
+    --ufw                    Temporarily open required ports on INTERFACE in ufw
+                             (removed automatically on exit)
+    -h, --help               Show this help message
+
+Examples:
+    # Existing LAN (ProxyDHCP, requires router DHCP to cooperate):
+    run-pxe -i enp0s31f6 ../../result
+
+    # Direct Ethernet cable (standalone DHCP, defaults to $DEFAULT_DHCP_IP if unconfigured):
+    run-pxe -i enp0s31f6 --mode dhcp ../../result
+EOF
+}
+
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+    -i|--interface)
+        INTERFACE="$2"
+        shift 2
+        ;;
+    --mode)
+        MODE="$2"
+        shift 2
+        ;;
+    --ip)
+        ASSIGN_IP="$2"
+        shift 2
+        ;;
+    --dhcp-range)
+        DHCP_RANGE="$2"
+        shift 2
+        ;;
+    --http-port)
+        HTTP_PORT="$2"
+        shift 2
+        ;;
+    --snp)
+        USE_SNP="true"
+        shift
+        ;;
+    --ufw)
+        CONFIGURE_UFW="true"
+        shift
+        ;;
+    -h|--help)
+        usage
+        exit 0
+        ;;
+    --)
+        shift
+        if [[ $# -gt 0 ]]; then
+            NETBOOT_DIR="$1"
+            shift
+        fi
+        if [[ $# -gt 0 ]]; then
+            echo "Error: Unexpected extra argument: $1" >&2
+            usage >&2
+            exit 1
+        fi
+        ;;
+    -*)
+        echo "Error: Unknown option: $1" >&2
+        echo "Use --help for usage information." >&2
+        exit 1
+        ;;
+    *)
+        if [[ -n "$NETBOOT_DIR" ]]; then
+            echo "Error: Only one netboot directory PATH may be specified (got '$NETBOOT_DIR' and '$1')." >&2
+            usage >&2
+            exit 1
+        fi
+        NETBOOT_DIR="$1"
+        shift
+        ;;
+    esac
+done
+
+if [[ -z "${IPXE_PKG_DIR:-}" ]]; then
+    echo "Error: IPXE_PKG_DIR is not set. Run this script via 'nix develop' or 'nix run'." >&2
+    exit 1
+fi
+
+if [[ -z "$INTERFACE" ]]; then
+    echo "Error: --interface is required." >&2
+    usage >&2
+    exit 1
+fi
+
+if ! ip link show dev "$INTERFACE" >/dev/null 2>&1; then
+    echo "Error: Network interface '$INTERFACE' does not exist." >&2
+    exit 1
+fi
+
+if [[ -z "$NETBOOT_DIR" ]]; then
+    echo "Error: Netboot directory PATH is required." >&2
+    usage >&2
+    exit 1
+fi
+
+if [[ ! -d "$NETBOOT_DIR" ]]; then
+    echo "Error: Path does not exist or is not a directory: $NETBOOT_DIR" >&2
+    exit 1
+fi
+
+for required in bzImage initrd netboot.ipxe; do
+    if [[ ! -r "$NETBOOT_DIR/$required" ]]; then
+        echo "Error: '$NETBOOT_DIR' is missing '$required' (not a netboot image directory)." >&2
+        exit 1
+    fi
+done
+# Keep symlinks (like ./result) unresolved so rebuilding updates the served image live
+NETBOOT_DIR="$(realpath -s "$NETBOOT_DIR")"
+
+if [[ "$MODE" != "proxy" && "$MODE" != "dhcp" ]]; then
+    echo "Error: --mode must be 'proxy' or 'dhcp' (got '$MODE')." >&2
+    exit 1
+fi
+
+# Helper to run privileged commands while preserving full binary paths from Nix store
+run_privileged() {
+    local bin="$1"
+    shift
+    if [[ "$EUID" -eq 0 ]]; then
+        "$bin" "$@"
+    else
+        sudo "$bin" "$@"
+    fi
+}
+
+IP_BIN="$(command -v ip)"
+DNSMASQ_BIN="$(command -v dnsmasq)"
+PYTHON_BIN="$(command -v python3)"
+
+ADDED_IP=""
+UFW_RULES=()
+HTTP_PID=""
+
+cleanup() {
+    local exit_code=$?
+    trap - EXIT INT TERM
+
+    if [[ -n "$HTTP_PID" ]] && kill -0 "$HTTP_PID" 2>/dev/null; then
+        kill "$HTTP_PID" 2>/dev/null || true
+        wait "$HTTP_PID" 2>/dev/null || true
+    fi
+
+    if [[ "${#UFW_RULES[@]}" -gt 0 ]]; then
+        echo "Removing temporary ufw rules on $INTERFACE..."
+        local rule
+        for rule in "${UFW_RULES[@]}"; do
+            local port="${rule%/*}"
+            local proto="${rule#*/}"
+            run_privileged ufw delete allow in on "$INTERFACE" to any port "$port" proto "$proto" >/dev/null 2>&1 || true
+        done
+    fi
+
+    if [[ -n "$ADDED_IP" ]]; then
+        echo "Removing temporary IP $ADDED_IP from $INTERFACE..."
+        run_privileged "$IP_BIN" addr del "$ADDED_IP" dev "$INTERFACE" 2>/dev/null || true
+    fi
+
+    exit "$exit_code"
+}
+trap cleanup EXIT INT TERM
+
+OPEN_PORTS=("67/udp" "69/udp" "${HTTP_PORT}/tcp")
+if [[ "$MODE" == "proxy" ]]; then
+    OPEN_PORTS+=("4011/udp")
+fi
+
+# Temporarily open required ports in ufw if requested
+if [[ "$CONFIGURE_UFW" == "true" ]]; then
+    echo "Adding temporary ufw rules on $INTERFACE: ${OPEN_PORTS[*]}..."
+    for rule in "${OPEN_PORTS[@]}"; do
+        port="${rule%/*}"
+        proto="${rule#*/}"
+        run_privileged ufw allow in on "$INTERFACE" to any port "$port" proto "$proto" comment "playos-pxe" >/dev/null
+        UFW_RULES+=("$rule")
+    done
+fi
+
+# Detect existing IPv4 CIDR on interface
+IFACE_CIDR="$(ip -4 -o addr show dev "$INTERFACE" scope global | awk 'NR==1 {print $4}')"
+
+# In dhcp mode, default to DEFAULT_DHCP_IP if the interface has no IPv4 address yet
+if [[ -z "$ASSIGN_IP" && "$MODE" == "dhcp" && -z "$IFACE_CIDR" ]]; then
+    ASSIGN_IP="$DEFAULT_DHCP_IP"
+fi
+
+# Configure IP if requested via --ip (or defaulted in dhcp mode)
+if [[ -n "$ASSIGN_IP" ]]; then
+    run_privileged "$IP_BIN" link set dev "$INTERFACE" up
+    if ! ip -4 -o addr show dev "$INTERFACE" | grep -Fq " $ASSIGN_IP "; then
+        echo "Assigning $ASSIGN_IP to $INTERFACE..."
+        run_privileged "$IP_BIN" addr add "$ASSIGN_IP" dev "$INTERFACE"
+        ADDED_IP="$ASSIGN_IP"
+    fi
+    IFACE_CIDR="$ASSIGN_IP"
+fi
+
+if [[ -z "$IFACE_CIDR" ]]; then
+    echo "Error: No IPv4 address found on interface '$INTERFACE'." >&2
+    echo "Either configure an IP on '$INTERFACE' or pass --ip (e.g. --ip $DEFAULT_DHCP_IP)." >&2
+    exit 1
+fi
+
+SERVER_IP="${IFACE_CIDR%/*}"
+
+# Auto-derive DHCP range in dhcp mode if not explicitly provided
+# (dnsmasq automatically skips its own interface IP even when inside the range)
+if [[ "$MODE" == "dhcp" && -z "$DHCP_RANGE" ]]; then
+    MIN_ADDR="$(ipcalc --minaddr --no-decorate "$IFACE_CIDR")"
+    MAX_ADDR="$(ipcalc --maxaddr --no-decorate "$IFACE_CIDR")"
+    NETMASK="$(ipcalc --netmask --no-decorate "$IFACE_CIDR")"
+    DHCP_RANGE="${MIN_ADDR},${MAX_ADDR},${NETMASK},1h"
+fi
+
+EFI_BOOTFILE="ipxe.efi"
+if [[ "$USE_SNP" == "true" ]]; then
+    EFI_BOOTFILE="snp.efi"
+fi
+
+BOOT_URL="http://${SERVER_IP}:${HTTP_PORT}/netboot.ipxe"
+
+dnsmasq_args=(
+    --conf-file=/dev/null
+    --no-daemon
+    --port=0
+    --interface="$INTERFACE"
+    --bind-interfaces
+    --log-dhcp
+    --enable-tftp
+    --tftp-root="$IPXE_PKG_DIR"
+    "--dhcp-match=set:bios,option:client-arch,0"
+    "--dhcp-match=set:efi64,option:client-arch,7"
+    "--dhcp-match=set:efi64,option:client-arch,9"
+    "--dhcp-userclass=set:ipxe,iPXE"
+    "--dhcp-boot=tag:ipxe,${BOOT_URL}"
+)
+
+if [[ "$MODE" == "dhcp" ]]; then
+    dnsmasq_args+=(
+        --leasefile-ro
+        "--dhcp-range=${DHCP_RANGE}"
+        "--dhcp-option=3,${SERVER_IP}"
+        "--dhcp-boot=tag:bios,tag:!ipxe,undionly.kpxe"
+        "--dhcp-boot=tag:efi64,tag:!ipxe,${EFI_BOOTFILE}"
+    )
+else
+    dnsmasq_args+=(
+        "--dhcp-range=${SERVER_IP},proxy"
+        "--pxe-prompt=Booting PlayOS PXE...,0"
+        "--pxe-service=tag:!ipxe,x86PC,PlayOS PXE (BIOS),undionly.kpxe"
+        "--pxe-service=tag:!ipxe,x86-64_EFI,PlayOS PXE (UEFI),${EFI_BOOTFILE}"
+        "--pxe-service=tag:!ipxe,BC_EFI,PlayOS PXE (UEFI),${EFI_BOOTFILE}"
+    )
+fi
+
+echo ""
+echo "=========================================="
+echo "Starting PlayOS PXE Server"
+echo "=========================================="
+echo "Interface:   $INTERFACE ($IFACE_CIDR)"
+echo "Mode:        $MODE"
+if [[ "$MODE" == "dhcp" ]]; then
+    echo "DHCP range:  $DHCP_RANGE"
+fi
+echo "UEFI loader: $EFI_BOOTFILE"
+echo "Boot URL:    $BOOT_URL"
+echo "Netboot dir: $NETBOOT_DIR"
+echo "Ports used:  ${OPEN_PORTS[*]}"
+echo "=========================================="
+echo "Press Ctrl+C to stop."
+echo ""
+
+# Start HTTP server in background
+"$PYTHON_BIN" -m http.server "$HTTP_PORT" --bind "$SERVER_IP" --directory "$NETBOOT_DIR" &
+HTTP_PID=$!
+
+# Start dnsmasq in foreground (requires root for ports 67/69)
+run_privileged "$DNSMASQ_BIN" "${dnsmasq_args[@]}"
